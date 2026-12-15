@@ -227,27 +227,16 @@ router.post("/convert", upload.single("file"), async (req, res): Promise<void> =
       : `PD_${orderNumber}`;
 
     if (format === "ancora") {
-      // Planilha Excel com a coluna CODIGO no formato Texto ("@"), para o
-      // Excel nunca tirar os zeros à esquerda das referências.
-      const sheet = XLSX.utils.aoa_to_sheet([
-        ["CODIGO", "QTD", "MARCA"],
-        ...rows.map((r) => [r.refFabricante, r.quantidade, r.marca]),
-      ]);
-      for (let i = 0; i <= rows.length; i++) {
-        const addr = XLSX.utils.encode_cell({ r: i, c: 0 });
-        const value = i === 0 ? "CODIGO" : rows[i - 1].refFabricante;
-        sheet[addr] = { t: "s", v: value, z: "@" };
-      }
-      sheet["!cols"] = [{ wch: 16 }, { wch: 8 }, { wch: 24 }];
-      const workbook = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(workbook, sheet, "ANCORA");
-      const buffer = XLSX.write(workbook, { type: "buffer", bookType: "xlsx" });
-      res.setHeader(
-        "Content-Type",
-        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-      );
-      res.attachment(`${prefixedOrder} ANCORA.xlsx`);
-      res.send(buffer);
+      const csv = [
+        "CODIGO;QTD;MARCA",
+        ...rows.map(
+          // ="..." faz o Excel abrir a referência como texto e manter zeros à esquerda.
+          (r) => `="${r.refFabricante.replace(/"/g, '""')}";${r.quantidade};${escapeCsv(r.marca)}`
+        ),
+      ].join("\r\n") + "\r\n";
+      res.setHeader("Content-Type", "text/csv; charset=utf-8");
+      res.attachment(`${prefixedOrder} ANCORA.csv`);
+      res.send(csv);
       req.log.info({ orderNumber, rowCount: rows.length }, "Conversion successful");
       return;
     }
