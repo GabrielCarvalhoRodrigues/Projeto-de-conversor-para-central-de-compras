@@ -108,7 +108,7 @@ function ConverterPage() {
       a.download = format === "demanda"
         ? `${file.name.replace(/\.[^.]+$/, "")} CDC.csv`
         : format === "ancora"
-          ? filenameMatch?.[1] ?? `${file.name.replace(/\.[^.]+$/, "")} ANCORA.csv`
+          ? filenameMatch?.[1] ?? `${file.name.replace(/\.[^.]+$/, "")} ANCORA.xlsx`
           : filenameMatch?.[1] ?? "D7-TECNOLOGIA.zip";
       
       document.body.appendChild(a);
@@ -156,7 +156,7 @@ function ConverterPage() {
             >
               <option value="txt">TXT — arquivos atuais em ZIP</option>
               <option value="demanda">CSV — Modelo de Demanda</option>
-              <option value="ancora">CSV — Âncora</option>
+              <option value="ancora">Excel (XLSX) — Âncora</option>
             </select>
             {format === "demanda" && (
               <div className="mt-3 rounded-md bg-cyan-50 p-3 text-sm text-slate-700">
@@ -166,8 +166,8 @@ function ConverterPage() {
             )}
             {format === "ancora" && (
               <div className="mt-3 rounded-md bg-cyan-50 p-3 text-sm text-slate-700">
-                <p className="font-mono mb-2">CODIGO;QTD;MARCA</p>
-                <p>Referência do fabricante (com zeros à esquerda), quantidade e nome da marca da planilha.</p>
+                <p className="font-mono mb-2">CODIGO | QTD | MARCA</p>
+                <p>Referência do fabricante (coluna em formato Texto, mantém zeros à esquerda), quantidade e nome da marca da planilha.</p>
               </div>
             )}
           </div>
@@ -178,12 +178,12 @@ function ConverterPage() {
                 <div className="h-16 w-16 bg-green-50 rounded-full flex items-center justify-center mb-4">
                   <CheckCircle2 className="h-8 w-8 text-green-600" />
                 </div>
-                <h3 className="text-xl font-bold text-slate-800 mb-2">Arquivo {format === "txt" ? "ZIP" : "CSV"} gerado com sucesso!</h3>
+                <h3 className="text-xl font-bold text-slate-800 mb-2">Arquivo {format === "txt" ? "ZIP" : format === "ancora" ? "Excel" : "CSV"} gerado com sucesso!</h3>
                 <p className="text-slate-500 mb-8 max-w-sm">
                   {format === "demanda"
                     ? "O download do Modelo de Demanda foi iniciado, com Marca e Tipo fixos em 1."
                     : format === "ancora"
-                      ? "O download do CSV da Âncora foi iniciado, com referência, quantidade e marca."
+                      ? "O download da planilha da Âncora foi iniciado, com a coluna CODIGO em formato Texto."
                       : "O processamento foi concluído e os arquivos TXT estão prontos para uso."}
                 </p>
                 <Button 
