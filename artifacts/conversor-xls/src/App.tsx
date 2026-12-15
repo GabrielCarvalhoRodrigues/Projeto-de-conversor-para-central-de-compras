@@ -11,7 +11,7 @@ const queryClient = new QueryClient();
 
 function ConverterPage() {
   const [file, setFile] = useState<File | null>(null);
-  const [format, setFormat] = useState<"txt" | "demanda">("txt");
+  const [format, setFormat] = useState<"txt" | "demanda" | "ancora">("txt");
   const [isDragging, setIsDragging] = useState(false);
   const [status, setStatus] = useState<"idle" | "converting" | "success" | "error">("idle");
   const [errorMessage, setErrorMessage] = useState("");
@@ -107,7 +107,9 @@ function ConverterPage() {
       const filenameMatch = contentDisposition?.match(/filename="(.+)"/);
       a.download = format === "demanda"
         ? `${file.name.replace(/\.[^.]+$/, "")} CDC.csv`
-        : filenameMatch?.[1] ?? "D7-TECNOLOGIA.zip";
+        : format === "ancora"
+          ? filenameMatch?.[1] ?? `${file.name.replace(/\.[^.]+$/, "")} ANCORA.csv`
+          : filenameMatch?.[1] ?? "D7-TECNOLOGIA.zip";
       
       document.body.appendChild(a);
       a.click();
@@ -146,7 +148,7 @@ function ConverterPage() {
               value={format}
               disabled={status === "converting"}
               onChange={(event) => {
-                setFormat(event.target.value as "txt" | "demanda");
+                setFormat(event.target.value as "txt" | "demanda" | "ancora");
                 setStatus("idle");
                 setErrorMessage("");
               }}
@@ -154,11 +156,18 @@ function ConverterPage() {
             >
               <option value="txt">TXT — arquivos atuais em ZIP</option>
               <option value="demanda">CSV — Modelo de Demanda</option>
+              <option value="ancora">CSV — Âncora</option>
             </select>
             {format === "demanda" && (
               <div className="mt-3 rounded-md bg-cyan-50 p-3 text-sm text-slate-700">
                 <p className="font-mono mb-2">Cod;Qtde;Marca;Tipo</p>
                 <p>Código da empresa e quantidade da planilha. Marca: 1 (marca exata). Tipo: 1 (emergencial).</p>
+              </div>
+            )}
+            {format === "ancora" && (
+              <div className="mt-3 rounded-md bg-cyan-50 p-3 text-sm text-slate-700">
+                <p className="font-mono mb-2">CODIGO;QTD;MARCA</p>
+                <p>Código da empresa (com zeros à esquerda), quantidade e nome da marca da planilha.</p>
               </div>
             )}
           </div>
@@ -169,9 +178,13 @@ function ConverterPage() {
                 <div className="h-16 w-16 bg-green-50 rounded-full flex items-center justify-center mb-4">
                   <CheckCircle2 className="h-8 w-8 text-green-600" />
                 </div>
-                <h3 className="text-xl font-bold text-slate-800 mb-2">Arquivo {format === "demanda" ? "CSV" : "ZIP"} gerado com sucesso!</h3>
+                <h3 className="text-xl font-bold text-slate-800 mb-2">Arquivo {format === "txt" ? "ZIP" : "CSV"} gerado com sucesso!</h3>
                 <p className="text-slate-500 mb-8 max-w-sm">
-                  {format === "demanda" ? "O download do Modelo de Demanda foi iniciado, com Marca e Tipo fixos em 1." : "O processamento foi concluído e os arquivos TXT estão prontos para uso."}
+                  {format === "demanda"
+                    ? "O download do Modelo de Demanda foi iniciado, com Marca e Tipo fixos em 1."
+                    : format === "ancora"
+                      ? "O download do CSV da Âncora foi iniciado, com código, quantidade e marca."
+                      : "O processamento foi concluído e os arquivos TXT estão prontos para uso."}
                 </p>
                 <Button 
                   onClick={handleRemoveFile} 
