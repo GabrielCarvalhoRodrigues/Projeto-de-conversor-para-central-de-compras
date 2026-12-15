@@ -167,7 +167,7 @@ function ConverterPage() {
             {format === "ancora" && (
               <div className="mt-3 rounded-md bg-cyan-50 p-3 text-sm text-slate-700">
                 <p className="font-mono mb-2">CODIGO;QTD;MARCA</p>
-                <p>Código da empresa (com zeros à esquerda), quantidade e nome da marca da planilha.</p>
+                <p>Referência do fabricante (com zeros à esquerda), quantidade e nome da marca da planilha.</p>
               </div>
             )}
           </div>
@@ -183,7 +183,7 @@ function ConverterPage() {
                   {format === "demanda"
                     ? "O download do Modelo de Demanda foi iniciado, com Marca e Tipo fixos em 1."
                     : format === "ancora"
-                      ? "O download do CSV da Âncora foi iniciado, com código, quantidade e marca."
+                      ? "O download do CSV da Âncora foi iniciado, com referência, quantidade e marca."
                       : "O processamento foi concluído e os arquivos TXT estão prontos para uso."}
                 </p>
                 <Button 
