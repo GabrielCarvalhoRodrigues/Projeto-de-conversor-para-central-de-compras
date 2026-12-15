@@ -230,7 +230,8 @@ router.post("/convert", upload.single("file"), async (req, res): Promise<void> =
       const csv = [
         "CODIGO;QTD;MARCA",
         ...rows.map(
-          (r) => `${escapeCsv(r.refFabricante)};${r.quantidade};${escapeCsv(r.marca)}`
+          // ="..." faz o Excel abrir a referência como texto e manter zeros à esquerda.
+          (r) => `="${r.refFabricante.replace(/"/g, '""')}";${r.quantidade};${escapeCsv(r.marca)}`
         ),
       ].join("\r\n") + "\r\n";
       res.setHeader("Content-Type", "text/csv; charset=utf-8");
@@ -291,4 +292,3 @@ router.post("/convert", upload.single("file"), async (req, res): Promise<void> =
 });
 
 export default router;
-
