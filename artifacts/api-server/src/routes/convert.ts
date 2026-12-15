@@ -67,10 +67,21 @@ function extractOrderNumber(sheet: XLSX.WorkSheet): string {
   return "000000000000";
 }
 
-function parseSheet(filePath: string, demanda = false): {
+type OutputFormat = "txt" | "demanda" | "ancora";
+
+type SheetRow = {
+  codEmpresa: string;
+  refFabricante: string;
+  marca: string;
+  quantidade: number;
+};
+
+function parseSheet(filePath: string, format: OutputFormat = "txt"): {
   orderNumber: string;
-  rows: Array<{ codEmpresa: string; refFabricante: string; quantidade: number }>;
+  rows: SheetRow[];
 } {
+  const demanda = format === "demanda" || format === "ancora";
+  const ancora = format === "ancora";
   const workbook = XLSX.readFile(filePath, { cellDates: true });
   const sheetName = workbook.SheetNames[0];
   const sheet = workbook.Sheets[sheetName];
@@ -83,10 +94,20 @@ function parseSheet(filePath: string, demanda = false): {
     blankrows: false,
   }) as unknown[][];
 
+  // Mesmo conteúdo, com o texto exibido na planilha: preserva zeros à
+  // esquerda de códigos gravados como número formatado (ex.: 0412578).
+  const textData: unknown[][] = XLSX.utils.sheet_to_json(sheet, {
+    header: 1,
+    defval: "",
+    blankrows: false,
+    raw: false,
+  }) as unknown[][];
+
   let headerRowIdx = -1;
   let codIdx = -1;
   let refIdx = -1;
   let qtyIdx = -1;
+  let marcaIdx = -1;
 
   const codPatterns = [
     /^c[oó]digo\.?$/i,
@@ -112,6 +133,8 @@ function parseSheet(filePath: string, demanda = false): {
     /quantidade/i,
   ];
 
+  const marcaPatterns = [/^marca\.?$/i, /\bmarca\b/i];
+
   for (let i = 0; i < rawData.length; i++) {
     const row = rawData[i].map((c) => String(c ?? "").trim());
     const c = findColumn(row, codPatterns);
@@ -122,15 +145,23 @@ function parseSheet(filePath: string, demanda = false): {
       codIdx = c;
       refIdx = r;
       qtyIdx = q;
+      marcaIdx = findColumn(row, marcaPatterns);
       break;
     }
   }
 
-  if (headerRowIdx === -1 || codIdx === -1 || (!demanda && refIdx === -1) || qtyIdx === -1) {
+  if (
+    headerRowIdx === -1 ||
+    codIdx === -1 ||
+    (!demanda && refIdx === -1) ||
+    qtyIdx === -1 ||
+    (ancora && marcaIdx === -1)
+  ) {
     const missing: string[] = [];
     if (codIdx === -1) missing.push("Código (empresa)");
     if (!demanda && refIdx === -1) missing.push("Referência (fabricante)");
     if (qtyIdx === -1) missing.push("Quantidade");
+    if (ancora && marcaIdx === -1) missing.push("Marca");
     const detail =
       missing.length > 0 ? ` Não encontrei: ${missing.join(", ")}.` : "";
     throw new Error(
@@ -138,11 +169,14 @@ function parseSheet(filePath: string, demanda = false): {
     );
   }
 
-  const rows: Array<{ codEmpresa: string; refFabricante: string; quantidade: number }> = [];
+  const rows: SheetRow[] = [];
 
   for (let i = headerRowIdx + 1; i < rawData.length; i++) {
     const row = rawData[i];
-    const codEmpresa = codIdx !== -1 ? String(row[codIdx] ?? "").trim() : "";
+    const textRow = textData[i] ?? [];
+    const codEmpresa = codIdx !== -1
+      ? String((ancora ? textRow[codIdx] : row[codIdx]) ?? "").trim()
+      : "";
     const refFabricante = refIdx !== -1 ? String(row[refIdx] ?? "").trim() : "";
     const rawQty = String(row[qtyIdx] ?? "").trim();
     const quantidade = parseQuantidade(rawQty);
@@ -150,7 +184,9 @@ function parseSheet(filePath: string, demanda = false): {
     if (demanda ? !codEmpresa : (!codEmpresa && !refFabricante)) continue;
     if (isNaN(quantidade) || quantidade <= 0) continue;
 
-    rows.push({ codEmpresa, refFabricante, quantidade });
+    const marca = marcaIdx !== -1 ? String(textRow[marcaIdx] ?? "").trim() : "";
+
+    rows.push({ codEmpresa, refFabricante, marca, quantidade });
   }
 
   if (rows.length === 0) {
@@ -172,14 +208,33 @@ router.post("/convert", upload.single("file"), async (req, res): Promise<void> =
     req.log.info({ filename: file.originalname }, "Processing file");
 
     const format = req.body.format ?? "txt";
-    if (format !== "txt" && format !== "demanda") {
+    if (format !== "txt" && format !== "demanda" && format !== "ancora") {
       throw new Error("Formato de saída inválido.");
     }
-    const { orderNumber, rows } = parseSheet(file.path, format === "demanda");
+    const { orderNumber, rows } = parseSheet(file.path, format);
+
+    const escapeCsv = (value: string) =>
+      /[;"\r\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value;
+
+    const prefixedOrder = orderNumber.startsWith("PD_")
+      ? orderNumber
+      : `PD_${orderNumber}`;
+
+    if (format === "ancora") {
+      const csv = [
+        "CODIGO;QTD;MARCA",
+        ...rows.map(
+          (r) => `${escapeCsv(r.codEmpresa)};${r.quantidade};${escapeCsv(r.marca)}`
+        ),
+      ].join("\r\n") + "\r\n";
+      res.setHeader("Content-Type", "text/csv; charset=utf-8");
+      res.attachment(`${prefixedOrder} ANCORA.csv`);
+      res.send(csv);
+      req.log.info({ orderNumber, rowCount: rows.length }, "Conversion successful");
+      return;
+    }
 
     if (format === "demanda") {
-      const escapeCsv = (value: string) =>
-        /[;"\r\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value;
       const csv = [
         "Cod;Qtde;Marca;Tipo",
         ...rows.map((r) => `${escapeCsv(r.codEmpresa)};${r.quantidade};1;1`),
@@ -190,10 +245,6 @@ router.post("/convert", upload.single("file"), async (req, res): Promise<void> =
       res.send(csv);
       return;
     }
-
-    const prefixedOrder = orderNumber.startsWith("PD_")
-      ? orderNumber
-      : `PD_${orderNumber}`;
 
     const txt1Name = `${prefixedOrder} CDC-WEB - COD EMPRESA.txt`;
     const txt2Name = `${prefixedOrder} CDC-WEB - REF FABRICANTE.txt`;
